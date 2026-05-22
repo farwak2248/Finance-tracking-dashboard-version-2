@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FinTrack — Finance Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#e2ebe4;--surf:#eef4ef;--surf2:#e8f0e9;--surf3:#ddeade;
+  --bdr:#ccdace;--txt:#0f1a12;--mut:#7a9480;--sub:#4a6450;
+  --acc:#1a1a1a;--teal:#1a6644;--amb:#b45309;--rose:#991c2e;--blue:#1a1a1a;
+  --acc-light:#f0f0f0;--teal-light:#e6f4ed;--rose-light:#fceaec;--blue-light:#f0f0f0;
+  --shadow:0 1px 3px rgba(15,25,35,.08),0 4px 12px rgba(15,25,35,.05);
+  --shadow-md:0 4px 16px rgba(15,25,35,.12),0 1px 4px rgba(15,25,35,.06);
+}
+html,body{height:100%;background:var(--bg);color:var(--txt);font-family:'IBM Plex Sans',sans-serif;overflow-x:hidden;}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--surf2)}
+::-webkit-scrollbar-thumb{background:var(--bdr);border-radius:4px}
+#app{display:flex;min-height:100vh;}
+
+/* Sidebar */
+#sidebar{width:224px;background:var(--acc);border-right:none;display:flex;flex-direction:column;padding:0 0 24px;flex-shrink:0;position:sticky;top:0;height:100vh;transition:width .25s ease;overflow:hidden;z-index:10;box-shadow:2px 0 12px rgba(15,25,35,.15);}
+#sidebar.collapsed{width:68px;}
+.logo{padding:24px 20px 28px;display:flex;align-items:center;gap:12px;cursor:pointer;white-space:nowrap;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:12px;}
+.logo-icon{width:36px;height:36px;flex-shrink:0;}
+.logo-txt{font-size:17px;font-weight:600;letter-spacing:.5px;font-family:'Playfair Display',serif;color:#fff;}
+.logo-txt span{color:rgba(255,255,255,.6);font-weight:400;}
+.nav-item{display:flex;align-items:center;gap:12px;padding:11px 20px;font-size:13.5px;color:rgba(255,255,255,.6);cursor:pointer;border-left:3px solid transparent;transition:all .2s;white-space:nowrap;overflow:hidden;font-weight:500;}
+#sidebar.collapsed .nav-item{padding:11px 16px;}
+.nav-item:hover{background:rgba(255,255,255,.08);color:#fff;}
+.nav-item.on{color:#fff;border-left-color:#fff;background:rgba(255,255,255,.12);}
+.ni{font-size:17px;flex-shrink:0;display:flex;align-items:center;justify-content:center;width:18px;color:inherit;}
+.sidebar-foot{margin-top:auto;padding:20px;border-top:1px solid rgba(255,255,255,.1);}
+#sidebar.collapsed .sidebar-foot{padding:12px 16px;}
+.user-row{display:flex;align-items:center;gap:10px;overflow:hidden;}
+.uavatar{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0;color:#fff;border:2px solid rgba(255,255,255,.3);}
+
+/* Main */
+#main{flex:1;padding:32px 36px;overflow-y:auto;min-width:0;background:var(--bg);}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px;flex-wrap:wrap;gap:12px;}
+.topbar h1{font-size:22px;font-weight:700;letter-spacing:-.3px;margin:0;font-family:'Playfair Display',serif;color:var(--txt);}
+.tsub{font-size:12px;color:var(--mut);margin-top:3px;font-weight:400;}
+.period-tabs{display:flex;gap:2px;background:var(--surf);border:1px solid var(--bdr);border-radius:8px;padding:3px;box-shadow:var(--shadow);}
+.ptab{padding:5px 14px;border-radius:6px;font-size:12px;font-family:'IBM Plex Sans',sans-serif;font-weight:600;cursor:pointer;border:none;background:transparent;color:var(--mut);transition:all .2s;letter-spacing:.3px;}
+.ptab.on{background:var(--acc);color:#fff;}
+
+/* Panels */
+.panel{background:var(--surf);border:1px solid var(--bdr);border-radius:12px;padding:24px;box-shadow:var(--shadow);}
+.ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;}
+.pt{font-size:13px;font-weight:600;font-family:'IBM Plex Sans',sans-serif;letter-spacing:.5px;text-transform:uppercase;color:var(--sub);}
+
+/* Stat cards */
+.sc{background:var(--surf);border:1px solid var(--bdr);border-radius:12px;padding:22px;transition:box-shadow .2s,border-color .2s;cursor:default;box-shadow:var(--shadow);}
+.sc:hover{border-color:var(--acc);box-shadow:var(--shadow-md);}
+.sc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;}
+.sc-label{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:1.2px;font-weight:600;}
+.sc-icon{font-size:18px;}
+.sc-val{font-size:26px;font-weight:600;font-family:'IBM Plex Mono',monospace;letter-spacing:-1px;line-height:1;margin-bottom:10px;}
+.sc-chg{font-size:11.5px;font-weight:500;}
+.up{color:var(--teal);}
+.dn{color:var(--rose);}
+
+/* Grids */
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px;}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px;}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px;}
+.gm{display:grid;grid-template-columns:1.6fr 1fr;gap:20px;margin-bottom:20px;}
+
+/* Chart */
+.cw{position:relative;height:220px;}
+.cw-sm{position:relative;height:180px;}
+
+/* Tx */
+.tx-item{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--bdr);}
+.tx-item:last-child{border-bottom:none;}
+.tx-ico{width:38px;height:38px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;}
+.tx-info{flex:1;min-width:0;}
+.tx-name{font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt);}
+.tx-cat{font-size:11px;color:var(--mut);margin-top:2px;}
+.tx-amt{font-size:14px;font-weight:600;font-family:'IBM Plex Mono',monospace;white-space:nowrap;margin-right:10px;}
+.pos{color:var(--teal);}
+.neg{color:var(--rose);}
+.del-btn{background:none;border:none;color:var(--mut);cursor:pointer;font-size:14px;padding:4px;line-height:1;border-radius:4px;}
+.del-btn:hover{color:var(--rose);background:var(--rose-light);}
+
+/* Budgets */
+.bi{margin-bottom:20px;}
+.bi-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;}
+.bi-left{display:flex;align-items:center;gap:10px;}
+.bi-right{display:flex;align-items:center;gap:10px;}
+.pbar{height:6px;background:var(--surf3);border-radius:99px;overflow:hidden;}
+.pfill{height:100%;border-radius:99px;transition:width .6s ease;}
+.badge{font-size:10px;padding:2px 8px;border-radius:4px;font-weight:600;white-space:nowrap;letter-spacing:.3px;}
+.bok{background:var(--teal-light);color:var(--teal);}
+.bwarn{background:#fef3e2;color:var(--amb);}
+.bbad{background:var(--rose-light);color:var(--rose);}
+
+/* Forms */
+.fg{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;}
+.fl{font-size:11px;color:var(--sub);letter-spacing:.8px;font-weight:600;text-transform:uppercase;}
+.fi,.fsel{background:var(--surf2);border:1px solid var(--bdr);border-radius:8px;padding:10px 14px;color:var(--txt);font-size:13.5px;font-family:'IBM Plex Sans',sans-serif;outline:none;width:100%;transition:border-color .2s;}
+.fi:focus,.fsel:focus{border-color:var(--acc);background:var(--surf);}
+.fsel option{background:var(--surf);}
+
+/* Buttons */
+.btn{padding:9px 18px;border-radius:8px;font-family:'IBM Plex Sans',sans-serif;font-size:13.5px;font-weight:600;cursor:pointer;border:none;transition:all .15s;letter-spacing:.2px;}
+.btn:hover{opacity:.88;}
+.bprim{background:var(--acc);color:#fff;}
+.bdanger{background:var(--rose);color:#fff;}
+.bghost{background:var(--surf2);color:var(--sub);border:1px solid var(--bdr);}
+.bsm{padding:6px 14px;font-size:12px;}
+
+/* Modal */
+.moverlay{display:none;position:fixed;inset:0;background:rgba(15,25,35,.55);z-index:1000;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(2px);}
+.moverlay.open{display:flex;}
+.mbox{background:var(--surf);border:1px solid var(--bdr);border-radius:14px;padding:28px;width:100%;max-width:460px;max-height:90vh;overflow-y:auto;box-shadow:var(--shadow-md);}
+.mhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px;}
+.mtitle{font-size:16px;font-weight:700;font-family:'Playfair Display',serif;}
+.mclose{background:none;border:none;color:var(--mut);font-size:20px;cursor:pointer;line-height:1;padding:2px 6px;border-radius:4px;}
+.mclose:hover{background:var(--surf2);}
+
+/* Toggle switch */
+.tog{width:44px;height:24px;border-radius:99px;cursor:pointer;position:relative;transition:background .2s;flex-shrink:0;border:1px solid var(--bdr);}
+.tog.on{background:var(--acc);border-color:var(--acc);}
+.tog.off{background:var(--surf2);}
+.tog-dot{width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;transition:left .2s;box-shadow:0 1px 4px rgba(0,0,0,.2);}
+.tog.on .tog-dot{left:22px;}
+.tog.off .tog-dot{left:3px;}
+
+/* Type toggle */
+.type-row{display:flex;gap:8px;margin-bottom:14px;}
+.type-btn{flex:1;padding:9px 0;border-radius:8px;border:1px solid var(--bdr);background:transparent;color:var(--sub);cursor:pointer;font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:600;transition:all .2s;}
+.type-btn.on{border-color:var(--acc);background:var(--acc-light);color:var(--acc);}
+
+/* Credit card */
+.cc{flex-shrink:0;width:300px;height:180px;border-radius:14px;padding:24px;cursor:pointer;border:2px solid transparent;transition:border .2s,opacity .2s;position:relative;overflow:hidden;color:#fff;user-select:none;box-shadow:var(--shadow-md);}
+.cc.sel{border-color:rgba(255,255,255,.6);}
+.cc.frz{opacity:.5;}
+.cc-freeze{position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:36px;border-radius:12px;}
+.add-cc{flex-shrink:0;width:150px;height:180px;border-radius:14px;border:2px dashed var(--bdr);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;gap:8px;color:var(--mut);font-size:13px;font-family:'IBM Plex Sans',sans-serif;transition:all .2s;}
+.add-cc:hover{border-color:var(--acc);color:var(--acc);}
+
+/* Search */
+.sbar{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;}
+.sinput{flex:1;min-width:160px;background:var(--surf2);border:1px solid var(--bdr);border-radius:8px;padding:9px 14px;color:var(--txt);font-size:13px;font-family:'IBM Plex Sans',sans-serif;outline:none;}
+.sinput:focus{border-color:var(--acc);}
+.fsel2{background:var(--surf2);border:1px solid var(--bdr);border-radius:8px;padding:9px 14px;color:var(--txt);font-size:13px;font-family:'IBM Plex Sans',sans-serif;cursor:pointer;outline:none;}
+.sort-btn{background:var(--surf2);border:1px solid var(--bdr);border-radius:8px;padding:9px 14px;color:var(--sub);font-size:13px;cursor:pointer;font-family:'IBM Plex Sans',sans-serif;font-weight:500;}
+
+/* Donut wrap */
+.donut-outer{display:flex;align-items:center;gap:24px;}
+.donut-box{position:relative;width:200px;height:200px;flex-shrink:0;}
+.donut-center{display:none;}
+
+/* Legend */
+.leg-item{display:flex;align-items:center;justify-content:space-between;font-size:12px;margin-bottom:9px;}
+.leg-dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:8px;}
+
+/* Color swatches */
+.swatches{display:flex;gap:8px;flex-wrap:wrap;}
+.sw{width:28px;height:28px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:border .15s;}
+.sw.sel{border-color:#fff;}
+
+/* Settings */
+.srow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;}
+.srow-lbl{font-size:13.5px;font-weight:500;color:var(--txt);}
+.srow-sub{font-size:12px;color:var(--mut);}
+.drow{display:flex;justify-content:space-between;font-size:13.5px;padding-bottom:12px;border-bottom:1px solid var(--bdr);margin-bottom:12px;}
+.dk{color:var(--sub);}
+.dv{font-family:'IBM Plex Mono',monospace;}
+
+/* Pages */
+.page{display:none;}
+.page.on{display:block;}
+.empty{text-align:center;padding:40px 0;color:var(--mut);}
+
+@media(max-width:1100px){.g4{grid-template-columns:1fr 1fr;}.gm,.g2{grid-template-columns:1fr;}}
+@media(max-width:700px){.g4,.g3{grid-template-columns:1fr 1fr;}.g2{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!--  SIDEBAR  -->
+<aside id="sidebar">
+  <div class="logo" onclick="toggleSide()">
+    <svg class="logo-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect width="36" height="36" rx="8" fill="rgba(255,255,255,0.12)"/>
+      <rect x="7" y="19" width="5" height="10" rx="1.5" fill="white" opacity="0.9"/>
+      <rect x="15.5" y="13" width="5" height="16" rx="1.5" fill="white"/>
+      <rect x="24" y="7" width="5" height="22" rx="1.5" fill="white" opacity="0.7"/>
+      <path d="M8 15 L18 9 L28 5" stroke="rgba(255,255,255,0.5)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="logo-txt">Fin<span>Track</span></div>
+  </div>
+  <div class="nav-item on"  data-p="overview"      onclick="go('overview')">    <span class="ni"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1" y="8" width="4" height="7" rx="1" fill="currentColor" opacity=".7"/><rect x="6" y="5" width="4" height="10" rx="1" fill="currentColor"/><rect x="11" y="2" width="4" height="13" rx="1" fill="currentColor" opacity=".7"/></svg></span><span class="nl">Overview</span></div>
+  <div class="nav-item"     data-p="transactions"  onclick="go('transactions')"><span class="ni"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 5h10M9 2l3 3-3 3M14 11H4M7 8l-3 3 3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nl">Transactions</span></div>
+  <div class="nav-item"     data-p="analytics"     onclick="go('analytics')">   <span class="ni"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M1 12 5 7l3 3 3-4 3 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="5" cy="7" r="1.2" fill="currentColor"/><circle cx="8" cy="10" r="1.2" fill="currentColor"/><circle cx="11" cy="6" r="1.2" fill="currentColor"/><circle cx="14" cy="8" r="1.2" fill="currentColor"/></svg></span><span class="nl">Analytics</span></div>
+  <div class="nav-item"     data-p="budgets"       onclick="go('budgets')">     <span class="ni"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1" y="4" width="14" height="10" rx="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M1 7h14" stroke="currentColor" stroke-width="1.5"/><circle cx="4.5" cy="10.5" r="1" fill="currentColor" opacity=".7"/></svg></span><span class="nl">Budgets</span></div>
+  <div class="nav-item"     data-p="cards"         onclick="go('cards')">       <span class="ni"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1" y="3" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M1 6.5h14" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="9" width="3" height="1.5" rx=".5" fill="currentColor" opacity=".7"/></svg></span><span class="nl">Cards</span></div>
+  <div class="nav-item"     data-p="settings"      onclick="go('settings')">    <span class="ni"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.1 3.1l1.4 1.4M11.5 11.5l1.4 1.4M3.1 12.9l1.4-1.4M11.5 4.5l1.4-1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span><span class="nl">Settings</span></div>
+  <div class="sidebar-foot">
+    <div class="user-row">
+      <div class="uavatar" id="u-av">AK</div>
+      <div style="overflow:hidden">
+        <div style="font-size:13px;font-weight:600;white-space:nowrap;color:#fff" id="u-name">Alex Kim</div>
+        <div style="font-size:11px;color:rgba(255,255,255,.5)">Pro Plan</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!--  MAIN  -->
+<main id="main">
+  <div class="topbar">
+    <div>
+      <h1 id="pg-title">Financial Overview</h1>
+
+    </div>
+    <div class="period-tabs" id="ptabs">
+      <button class="ptab on" onclick="setPer('1M',this)">1M</button>
+      <button class="ptab"    onclick="setPer('3M',this)">3M</button>
+      <button class="ptab"    onclick="setPer('6M',this)">6M</button>
+      <button class="ptab"    onclick="setPer('1Y',this)">1Y</button>
+    </div>
+  </div>
+
+  <!-- OVERVIEW -->
+  <div id="page-overview" class="page on">
+    <div class="g4" id="ov-stats"></div>
+    <div class="gm">
+      <div class="panel"><div class="ph"><div class="pt">Income vs Expenses</div></div><div class="cw"><canvas id="ov-area"></canvas></div></div>
+      <div class="panel">
+        <div class="ph"><div class="pt">Spending by Category</div></div>
+        <div class="donut-outer">
+          <div class="donut-box"><canvas id="ov-donut"></canvas></div>
+          <div id="donut-leg" style="flex:1"></div>
+        </div>
+      </div>
+    </div>
+    <div class="g2">
+      <div class="panel"><div class="ph"><div class="pt">Recent Transactions</div></div><div id="ov-tx"></div></div>
+      <div class="panel"><div class="ph"><div class="pt">Budget Overview</div></div><div id="ov-bud"></div></div>
+    </div>
+  </div>
+
+  <!-- TRANSACTIONS -->
+  <div id="page-transactions" class="page">
+    <div class="g3" id="tx-summary"></div>
+    <div class="panel">
+      <div class="sbar">
+        <input class="sinput" id="tx-search" placeholder="  Search transactions…" oninput="renderTx()"/>
+        <select class="fsel2" id="tx-cf" onchange="renderTx()">
+          <option value="All">All Categories</option>
+          <option>Groceries</option><option>Entertainment</option><option>Food &amp; Drink</option>
+          <option>Utilities</option><option>Health</option><option>Transport</option>
+          <option>Shopping</option><option>Travel</option><option>Income</option>
+        </select>
+        <button class="sort-btn" id="sort-btn" onclick="toggleSort()">Date ↓</button>
+        <button class="btn bprim bsm" onclick="setTxType('expense');$('f-name').value='';$('f-amt').value='';openM('m-addtx')">+ Add</button>
+      </div>
+      <div id="tx-list"></div>
+    </div>
+  </div>
+
+  <!-- ANALYTICS -->
+  <div id="page-analytics" class="page">
+    <div class="g4" id="an-stats"></div>
+    <div class="gm">
+      <div class="panel"><div class="ph"><div class="pt">Income vs Expenses</div></div><div class="cw"><canvas id="an-bar"></canvas></div></div>
+      <div class="panel"><div class="ph"><div class="pt">By Category</div></div><div class="cw"><canvas id="an-hbar"></canvas></div></div>
+    </div>
+    <div class="panel"><div class="ph"><div class="pt">Net Savings Trend</div></div><div class="cw-sm"><canvas id="an-line"></canvas></div></div>
+  </div>
+
+  <!-- BUDGETS -->
+  <div id="page-budgets" class="page">
+    <div class="g3" id="bud-stats"></div>
+    <div class="panel">
+      <div class="ph"><div class="pt">Budget Categories</div><button class="btn bprim bsm" onclick="openBudModal()">+ New Budget</button></div>
+      <div id="bud-list"></div>
+    </div>
+  </div>
+
+  <!-- CARDS -->
+  <div id="page-cards" class="page">
+    <div style="display:flex;gap:16px;overflow-x:auto;padding-bottom:8px;margin-bottom:28px" id="cards-row"></div>
+    <div class="g2" id="card-detail"></div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div id="page-settings" class="page" style="max-width:660px">
+    <div class="panel" style="margin-bottom:20px">
+      <div class="ph"><div class="pt">Profile</div></div>
+      <div style="display:flex;gap:16px;align-items:center;margin-bottom:24px">
+        <div id="s-av" style="width:64px;height:64px;border-radius:50%;background:var(--acc);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;flex-shrink:0">AK</div>
+        <div>
+          <div id="s-name-d" style="font-size:16px;font-weight:700">Alex Kim</div>
+          <div id="s-email-d" style="font-size:13px;color:var(--sub)">alex@fintrack.io</div>
+          <span style="font-size:11px;padding:3px 10px;border-radius:99px;background:var(--acc-light);color:var(--acc);margin-top:6px;display:inline-block">Pro Plan</span>
+        </div>
+      </div>
+      <div class="fg"><label class="fl">Full Name</label><input class="fi" id="s-name" value="Alex Kim" oninput="syncProfile()"/></div>
+      <div class="fg"><label class="fl">Email</label><input class="fi" id="s-email" value="alex@fintrack.io" oninput="syncProfile()"/></div>
+      <div class="fg"><label class="fl">Currency</label><select class="fsel" id="s-cur" onchange="setCurrency(this.value)">
+        <option value="USD">USD — US Dollar ($)</option>
+        <option value="EUR">EUR — Euro (€)</option>
+        <option value="GBP">GBP — British Pound (£)</option>
+        <option value="JPY">JPY — Japanese Yen (¥)</option>
+        <option value="CAD">CAD — Canadian Dollar (CA$)</option>
+        <option value="AUD">AUD — Australian Dollar (A$)</option>
+        <option value="PKR">PKR — Pakistani Rupee (₨)</option>
+      </select></div>
+    </div>
+    <div class="panel" style="margin-bottom:20px">
+      <div class="ph"><div class="pt">Notifications</div></div>
+      <div class="srow"><div><div class="srow-lbl">Budget Alerts</div><div class="srow-sub">Alerts when nearing budget limits</div></div><div class="tog on" onclick="togSet(this)"><div class="tog-dot"></div></div></div>
+      <div class="srow"><div><div class="srow-lbl">Transaction Alerts</div><div class="srow-sub">Real-time alerts for new transactions</div></div><div class="tog off" onclick="togSet(this)"><div class="tog-dot"></div></div></div>
+      <div class="srow"><div><div class="srow-lbl">Weekly Report</div><div class="srow-sub">Weekly spending summary email</div></div><div class="tog on" onclick="togSet(this)"><div class="tog-dot"></div></div></div>
+      <div class="srow"><div><div class="srow-lbl">Monthly Report</div><div class="srow-sub">Detailed monthly financial report</div></div><div class="tog on" onclick="togSet(this)"><div class="tog-dot"></div></div></div>
+    </div>
+    <div class="panel" style="margin-bottom:20px">
+      <div class="ph"><div class="pt">Security</div></div>
+      <div class="fg"><label class="fl">Current Password</label><input class="fi" type="password" placeholder="••••••••"/></div>
+      <div class="fg"><label class="fl">New Password</label><input class="fi" type="password" placeholder="••••••••"/></div>
+      <div class="fg"><label class="fl">Confirm Password</label><input class="fi" type="password" placeholder="••••••••"/></div>
+    </div>
+    <div style="display:flex;gap:12px">
+      <button class="btn bghost" style="flex:1">Reset to Defaults</button>
+      <button class="btn bprim" style="flex:2" id="save-btn" onclick="saveSet()">Save Changes</button>
+    </div>
+  </div>
+</main>
+</div>
+
+<!--  MODALS  -->
+<!-- Add Transaction -->
+<div class="moverlay" id="m-addtx" onclick="if(event.target===this)closeM('m-addtx')">
+  <div class="mbox">
+    <div class="mhead"><div class="mtitle">Add Transaction</div><button class="mclose" onclick="closeM('m-addtx')">×</button></div>
+    <div class="type-row">
+      <button class="type-btn on" id="tb-exp" onclick="setTxType('expense')">Expense</button>
+      <button class="type-btn"    id="tb-inc" onclick="setTxType('income')">Income</button>
+    </div>
+    <div class="fg"><label class="fl" id="f-name-lbl">Name</label><input class="fi" id="f-name" placeholder="e.g. Coffee"/></div>
+    <div class="fg"><label class="fl" id="f-amt-lbl">Amount ($)</label><input class="fi" type="number" id="f-amt" placeholder="0.00" min="0"/></div>
+    <div class="fg"><label class="fl">Category</label>
+      <select class="fsel" id="f-cat">
+        <option>Groceries</option><option>Entertainment</option><option>Food &amp; Drink</option>
+        <option>Utilities</option><option>Health</option><option>Transport</option><option>Shopping</option><option>Travel</option>
+      </select>
+    </div>
+    <div class="fg"><label class="fl">Date</label><input class="fi" type="date" id="f-date"/></div>
+    <div style="display:flex;gap:10px;margin-top:4px">
+      <button class="btn bghost" style="flex:1" onclick="closeM('m-addtx')">Cancel</button>
+      <button class="btn bprim"  style="flex:2" id="f-save-btn" onclick="addTx()">Save Transaction</button>
+    </div>
+  </div>
+</div>
+
+<!-- Budget Modal -->
+<div class="moverlay" id="m-budget" onclick="if(event.target===this)closeM('m-budget')">
+  <div class="mbox">
+    <div class="mhead"><div class="mtitle" id="bm-title">New Budget</div><button class="mclose" onclick="closeM('m-budget')">×</button></div>
+    <div class="fg"><label class="fl">Category Name</label><input class="fi" id="bm-label" placeholder="e.g. Groceries"/></div>
+    <div class="fg"><label class="fl">Monthly Limit ($)</label><input class="fi" type="number" id="bm-limit" placeholder="500"/></div>
+    <div class="fg"><label class="fl">Color</label>
+      <div class="swatches" id="sw-list">
+        <div class="sw sel" style="background:#1a1a1a" data-c="#1a1a1a" onclick="pickCol(this)"></div>
+        <div class="sw"     style="background:#1a6644" data-c="#1a6644" onclick="pickCol(this)"></div>
+        <div class="sw"     style="background:#b45309" data-c="#b45309" onclick="pickCol(this)"></div>
+        <div class="sw"     style="background:#991c2e" data-c="#991c2e" onclick="pickCol(this)"></div>
+        <div class="sw"     style="background:#555555" data-c="#555555" onclick="pickCol(this)"></div>
+        <div class="sw"     style="background:#a78bfa" data-c="#a78bfa" onclick="pickCol(this)"></div>
+        <div class="sw"     style="background:#fb923c" data-c="#fb923c" onclick="pickCol(this)"></div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:4px">
+      <button class="btn bghost" style="flex:1" onclick="closeM('m-budget')">Cancel</button>
+      <button class="btn bprim"  style="flex:2" onclick="saveBud()">Save Budget</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Card Modal -->
+<div class="moverlay" id="m-addcard" onclick="if(event.target===this)closeM('m-addcard')">
+  <div class="mbox">
+    <div class="mhead"><div class="mtitle">Add New Card</div><button class="mclose" onclick="closeM('m-addcard')">×</button></div>
+    <div class="fg"><label class="fl">Card Name</label><input class="fi" id="cn-name" placeholder="e.g. Visa Platinum"/></div>
+    <div class="fg"><label class="fl">Last 4 Digits</label><input class="fi" id="cn-last4" placeholder="0000" maxlength="4"/></div>
+    <div class="fg"><label class="fl">Network</label>
+      <select class="fsel" id="cn-net"><option>VISA</option><option>MASTERCARD</option><option>AMEX</option><option>DISCOVER</option></select>
+    </div>
+    <div class="fg"><label class="fl">Expiry (MM/YY)</label><input class="fi" id="cn-exp" placeholder="09/28"/></div>
+    <div class="fg"><label class="fl">Credit Limit ($)</label><input class="fi" type="number" id="cn-limit" placeholder="5000"/></div>
+    <div style="display:flex;gap:10px;margin-top:4px">
+      <button class="btn bghost" style="flex:1" onclick="closeM('m-addcard')">Cancel</button>
+      <button class="btn bprim"  style="flex:2" onclick="addCard()">Add Card</button>
+    </div>
+  </div>
+</div>
+
+<script>
+//  DATA 
+let TX = [
+  {id:1,  icon:"", bg:"rgba(124,92,252,.18)", name:"Whole Foods",    cat:"Groceries",    amt:-84.50, date:"2026-05-16"},
+  {id:2,  icon:"", bg:"rgba(34,211,165,.18)",  name:"Salary Credit",  cat:"Income",       amt:4200,   date:"2026-05-16"},
+  {id:3,  icon:"", bg:"rgba(244,63,94,.18)",   name:"Netflix",        cat:"Entertainment",amt:-15.99, date:"2026-05-15"},
+  {id:4,  icon:"", bg:"rgba(245,158,11,.18)",  name:"Electric Bill",  cat:"Utilities",    amt:-120,   date:"2026-05-14"},
+  {id:5,  icon:"", bg:"rgba(124,92,252,.18)",  name:"Starbucks",      cat:"Food & Drink", amt:-6.75,  date:"2026-05-13"},
+  {id:6,  icon:"", bg:"rgba(34,211,165,.18)",  name:"Freelance Pay",  cat:"Income",       amt:850,    date:"2026-05-12"},
+  {id:7,  icon:"",bg:"rgba(245,158,11,.18)",  name:"Gym Membership", cat:"Health",       amt:-45,    date:"2026-05-11"},
+  {id:8,  icon:"", bg:"rgba(244,63,94,.18)",   name:"Uber",           cat:"Transport",    amt:-18.40, date:"2026-05-10"},
+  {id:9,  icon:"", bg:"rgba(59,130,246,.18)",  name:"Phone Bill",     cat:"Utilities",    amt:-65,    date:"2026-05-09"},
+  {id:10, icon:"", bg:"rgba(244,63,94,.18)",   name:"Domino's",       cat:"Food & Drink", amt:-32.40, date:"2026-05-08"},
+  {id:11, icon:"", bg:"rgba(124,92,252,.18)",  name:"Amazon",         cat:"Shopping",     amt:-129.99,date:"2026-05-07"},
+  {id:12, icon:"", bg:"rgba(59,130,246,.18)",  name:"Flight Booking", cat:"Travel",       amt:-340,   date:"2026-05-06"},
+];
+
+let BUDS = [
+  {id:1,label:"Groceries",    spent:320,total:500, color:"#1a1a1a",icon:""},
+  {id:2,label:"Entertainment",spent:89, total:100, color:"#b45309",icon:""},
+  {id:3,label:"Dining Out",   spent:145,total:150, color:"#991c2e",icon:""},
+  {id:4,label:"Transport",    spent:62, total:200, color:"#1a6644",icon:""},
+  {id:5,label:"Shopping",     spent:210,total:400, color:"#555555",icon:""},
+  {id:6,label:"Health",       spent:45, total:120, color:"#991c2e",icon:""},
+];
+
+let CARDS = [
+  {id:1,name:"Visa Platinum",  last4:"4821",net:"VISA",       bal:5230.40,lim:10000,cols:["#1a1a1a","#333333"],exp:"09/27"},
+  {id:2,name:"Mastercard Gold",last4:"3376",net:"MASTERCARD", bal:1802.15,lim:5000, cols:["#1a6644","#0f3d28"],exp:"03/26"},
+  {id:3,name:"Amex Business",  last4:"9054",net:"AMEX",       bal:8410.00,lim:20000,cols:["#b45309","#8a3e06"],exp:"11/28"},
+];
+
+const CD = {
+  "1M":{lb:["Week 1","Week 2","Week 3","Week 4"],inc:[3200,800,1200,4200],exp:[1200,980,1450,620],
+    cats:{Groceries:320,Entertainment:89,Utilities:685,"Food & Drink":145,Health:45,Transport:62,Shopping:210,Travel:80}},
+  "3M":{lb:["Mar","Apr","May"],inc:[4200,3800,5100],exp:[3100,2800,3600],
+    cats:{Groceries:980,Entertainment:260,Utilities:1980,"Food & Drink":420,Health:180,Transport:340,Shopping:680,Travel:660}},
+  "6M":{lb:["Nov","Dec","Jan","Feb","Mar","Apr"],inc:[4000,4800,4200,3800,5100,4600],exp:[2800,3200,3100,2800,3600,3000],
+    cats:{Groceries:1920,Entertainment:540,Utilities:4200,"Food & Drink":890,Health:380,Transport:720,Shopping:1640,Travel:1210}},
+  "1Y":{lb:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],inc:[4000,3800,4200,4100,4600,5000,4800,5200,4900,4700,5100,5500],exp:[2800,2600,3100,2900,3000,3400,3200,3300,3100,2900,3200,3500],
+    cats:{Groceries:3840,Entertainment:1080,Utilities:8200,"Food & Drink":1760,Health:820,Transport:1440,Shopping:3280,Travel:2480}},
+};
+
+const CC = {Groceries:"#1a1a1a",Income:"#1a6644",Entertainment:"#b45309",Utilities:"#555555","Food & Drink":"#991c2e",Health:"#1a6644",Transport:"#b45309",Shopping:"#1a1a1a",Travel:"#555555"};
+
+//  STATE 
+let curPage="overview", curPer="1M", txType="expense", sortDir="desc";
+let activeCard=0, frozenCards={}, editBudId=null, selColor="#1a1a1a";
+let CH={};
+
+//  HELPERS 
+const $=id=>document.getElementById(id);
+// Exchange rates relative to USD (approximate)
+const RATES = {USD:1,EUR:0.92,GBP:0.79,JPY:153.5,CAD:1.36,AUD:1.53,PKR:278.5};
+const SYMBOLS = {USD:'$',EUR:'€',GBP:'£',JPY:'¥',CAD:'CA$',AUD:'A$',PKR:'Rs\u202f'};
+let activeCurrency = 'USD';
+
+function getCurrencyRate(){ return RATES[activeCurrency]||1; }
+function fmt(n){
+  const converted = n * getCurrencyRate();
+  const sym = SYMBOLS[activeCurrency]||activeCurrency+' ';
+  if(activeCurrency==='JPY'||activeCurrency==='PKR'){
+    return sym+Math.round(converted).toLocaleString();
+  }
+  return sym+Math.abs(converted).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function fmtS(n){
+  const converted = n * getCurrencyRate();
+  const sym = SYMBOLS[activeCurrency]||activeCurrency+' ';
+  const prefix = converted<0?'-':'';
+  if(activeCurrency==='JPY'||activeCurrency==='PKR'){
+    return prefix+sym+Math.abs(Math.round(converted)).toLocaleString();
+  }
+  return prefix+sym+Math.abs(converted).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+const pct=(s,t)=>Math.round(s/t*100);  // allow >100 for overspend
+const badgeCls=p=>p>100?"bbad":p>=80?"bwarn":"bok";
+const badgeTxt=p=>p>100?"Over limit":p>=80?"Near limit":"On track";
+const pColor=p=>p>100?"#991c2e":p>=80?"#b45309":"#1a6644";
+
+const tipCfg={backgroundColor:"#eef4ef",titleColor:"#4a6450",bodyColor:"#0f1a12",borderColor:"#ccdace",borderWidth:1,padding:10};
+const scaleX={grid:{color:"#ddeade"},ticks:{color:"#8a94a6",font:{size:11,family:"'IBM Plex Sans',sans-serif"}}};
+const getScaleY=()=>({grid:{color:"#ddeade"},ticks:{color:"#8a94a6",font:{size:11,family:"'IBM Plex Sans',sans-serif"},callback:v=>fmt(v)}});
+
+function killChart(k){if(CH[k]){CH[k].destroy();delete CH[k];}}
+
+//  NAV 
+const TITLES={overview:"Financial Overview",transactions:"Transactions",analytics:"Analytics",budgets:"Budget Tracker",cards:"My Cards",settings:"Settings"};
+
+function go(p){
+  document.querySelectorAll('.page').forEach(el=>el.classList.remove('on'));
+  $('page-'+p).classList.add('on');
+  document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('on'));
+  document.querySelector('[data-p="'+p+'"]').classList.add('on');
+  $('pg-title').textContent=TITLES[p];
+  $('ptabs').style.display=(p==='overview'||p==='analytics')?'flex':'none';
+  curPage=p;
+  renderPage(p);
+}
+
+function renderPage(p){
+  if(p==='overview')    renderOV();
+  if(p==='transactions')renderTx();
+  if(p==='analytics')   renderAN();
+  if(p==='budgets')     renderBUD();
+  if(p==='cards')       renderCards();
+}
+
+function toggleSide(){
+  $('sidebar').classList.toggle('collapsed');
+  const c=$('sidebar').classList.contains('collapsed');
+  document.querySelectorAll('.nl').forEach(el=>el.style.display=c?'none':'');
+  document.querySelector('.logo-txt').style.display=c?'none':'';
+  document.querySelectorAll('.user-row > div:not(.uavatar)').forEach(el=>el.style.display=c?'none':'');
+}
+
+function setPer(p,btn){
+  curPer=p;
+  document.querySelectorAll('.ptab').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  renderPage(curPage);
+}
+
+//  OVERVIEW 
+function renderOV(){
+  const d=CD[curPer];
+  const totalInc = d.inc.reduce((a,v)=>a+v,0);
+  const totalExp = d.exp.reduce((a,v)=>a+v,0);
+  const net = totalInc - totalExp;
+  // Balance grows with net savings over period
+  const baseBal = 24831;
+  const perLabel = {
+    '1M':'this month','3M':'last 3 months','6M':'last 6 months','1Y':'this year'
+  }[curPer];
+  const periodLabel = {
+    '1M':'Monthly','3M':'3-Month','6M':'6-Month','1Y':'Annual'
+  }[curPer];
+
+  $('ov-stats').innerHTML=`
+    <div class="sc"><div class="sc-top"><div class="sc-label">Total Balance</div></div><div class="sc-val" style="color:var(--acc)">${fmt(baseBal+net*0.1)}</div><div class="sc-chg up">↑ ${perLabel}</div></div>
+    <div class="sc"><div class="sc-top"><div class="sc-label">${periodLabel} Income</div></div><div class="sc-val" style="color:var(--teal)">${fmt(totalInc)}</div><div class="sc-chg up">↑ across ${d.lb.length} ${curPer==='1M'?'weeks':'months'}</div></div>
+    <div class="sc"><div class="sc-top"><div class="sc-label">${periodLabel} Expenses</div></div><div class="sc-val" style="color:var(--rose)">${fmt(totalExp)}</div><div class="sc-chg dn">↓ across ${d.lb.length} ${curPer==='1M'?'weeks':'months'}</div></div>
+    <div class="sc"><div class="sc-top"><div class="sc-label">Net Savings</div></div><div class="sc-val" style="color:var(--blue)">${fmt(net)}</div><div class="sc-chg ${net>=0?'up':'dn'}">${net>=0?'↑':'↓'} ${perLabel}</div></div>`;
+
+  // Area chart
+  killChart('ov-area');
+  const rate=getCurrencyRate();
+  CH['ov-area']=new Chart($('ov-area').getContext('2d'),{
+    type:'line',
+    data:{labels:d.lb,datasets:[
+      {label:'Income', data:d.inc.map(v=>+(v*rate).toFixed(2)),borderColor:'#1a6644',backgroundColor:'rgba(26,102,68,.08)',fill:true,tension:.4,borderWidth:2,pointRadius:0},
+      {label:'Expenses',data:d.exp.map(v=>+(v*rate).toFixed(2)),borderColor:'#555555',backgroundColor:'rgba(85,85,85,.06)',fill:true,tension:.4,borderWidth:2,pointRadius:0},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{...tipCfg,mode:'index',intersect:false,callbacks:{label:c=>c.dataset.label+': '+fmt(c.raw/rate)}}},scales:{x:scaleX,y:getScaleY()}}
+  });
+
+  // Donut — use period category data
+  killChart('ov-donut');
+  const cats=Object.entries(d.cats).map(([k,v])=>({l:k,v,c:CC[k]||"#5a5a78"}));
+  const total=cats.reduce((a,c)=>a+c.v,0);
+  const donutCenterPlugin={
+    id:'donutCenter',
+    afterDraw(chart){
+      if(chart.tooltip && chart.tooltip.opacity !== 0) return;
+      const {ctx,chartArea:{top,bottom,left,right}}=chart;
+      const cx=(left+right)/2, cy=(top+bottom)/2;
+      ctx.save();
+      ctx.textAlign='center';
+      ctx.textBaseline='middle';
+      ctx.font="700 20px 'IBM Plex Mono',monospace";
+      ctx.fillStyle='#0f1a12';
+      const converted=total*getCurrencyRate();
+      const sym=SYMBOLS[activeCurrency]||'$';
+      const label = (activeCurrency==='JPY'||activeCurrency==='PKR')
+        ? sym+Math.round(converted/1000).toFixed(0)+'k'
+        : sym+(converted/1000).toFixed(1)+'k';
+      ctx.fillText(label, cx, cy-10);
+      ctx.font="500 13px 'IBM Plex Sans',sans-serif";
+      ctx.fillStyle='#7a9480';
+      ctx.fillText('spent', cx, cy+14);
+      ctx.restore();
+    }
+  };
+  CH['ov-donut']=new Chart($('ov-donut').getContext('2d'),{
+    type:'doughnut',
+    data:{labels:cats.map(c=>c.l),datasets:[{data:cats.map(c=>c.v),backgroundColor:cats.map(c=>c.c),borderWidth:3,borderColor:'#eef4ef',hoverOffset:4}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'68%',plugins:{legend:{display:false},tooltip:{...tipCfg,displayColors:false,padding:12,callbacks:{label:c=>c.label+': '+fmt(c.raw)}}}},
+    plugins:[donutCenterPlugin]
+  });
+  $('donut-leg').innerHTML=cats.map(c=>`
+    <div class="leg-item">
+      <div><span class="leg-dot" style="background:${c.c}"></span>${c.l}</div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--mut)">${fmt(c.v)}</span>
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600">${Math.round(c.v/total*100)}%</span>
+      </div>
+    </div>`).join('');
+
+  // Recent TX — filter by period
+  const now = new Date();
+  const perDays = {'1M':31,'3M':92,'6M':183,'1Y':366}[curPer]||31;
+  const cutoff = new Date(now); cutoff.setDate(now.getDate()-perDays);
+  const filteredTX = TX.filter(t=>new Date(t.date)>=cutoff);
+  const recentTX = filteredTX.length>0 ? filteredTX : TX;
+  $('ov-tx').innerHTML=(recentTX.length===0?'<div class="empty">No transactions in this period</div>'
+    :recentTX.slice(0,6).map(t=>`
+    <div class="tx-item">
+      <div class="tx-ico" style="background:var(--acc-light);color:var(--acc);font-size:11px;font-weight:700;letter-spacing:0">${t.cat.slice(0,2).toUpperCase()}</div>
+      <div class="tx-info"><div class="tx-name">${t.name}</div><div class="tx-cat">${t.cat} · ${t.date.slice(5)}</div></div>
+      <div class="tx-amt ${t.amt>0?'pos':'neg'}">${fmtS(t.amt)}</div>
+    </div>`).join(''));
+
+  // Budget snapshot — scale spent by period multiplier
+  const perMult = {'1M':1,'3M':3,'6M':6,'1Y':12}[curPer]||1;
+  $('ov-bud').innerHTML=BUDS.map(b=>{
+    const scaledSpent = Math.round(b.spent * perMult);
+    const scaledTotal = Math.round(b.total * perMult);
+    const p=pct(scaledSpent,scaledTotal);const over=scaledSpent>scaledTotal;return`
+    <div style="margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:7px;font-size:13px">
+        <span style="color:var(--sub)">${b.label}</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="badge ${badgeCls(p)}">${badgeTxt(p)}</span>
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:${over?'#991c2e':'var(--mut)'}">${over?'+'+fmt(scaledSpent-scaledTotal)+' over':fmt(scaledSpent)+'/'+fmt(scaledTotal)}</span>
+        </div>
+      </div>
+      <div class="pbar"><div class="pfill" style="width:${Math.min(p,100)}%;background:${over?'#991c2e':b.color}"></div></div>
+    </div>`;}).join('');
+}
+
+//  TRANSACTIONS 
+function renderTx(){
+  const q=($('tx-search')||{value:''}).value.toLowerCase();
+  const cf=($('tx-cf')||{value:'All'}).value;
+  let list=TX.filter(t=>{
+    return (t.name.toLowerCase().includes(q)||t.cat.toLowerCase().includes(q))
+        && (cf==='All'||t.cat===cf);
+  });
+  list.sort((a,b)=>sortDir==='desc'?new Date(b.date)-new Date(a.date):new Date(a.date)-new Date(b.date));
+
+  const totIn =list.filter(t=>t.amt>0).reduce((a,t)=>a+t.amt,0);
+  const totOut=list.filter(t=>t.amt<0).reduce((a,t)=>a+Math.abs(t.amt),0);
+  const net=totIn-totOut;
+  $('tx-summary').innerHTML=`
+    <div class="panel" style="padding:18px;text-align:center"><div style="font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Total In</div><div style="font-size:22px;font-weight:700;font-family:'IBM Plex Mono',monospace;color:var(--teal)">${fmt(totIn)}</div></div>
+    <div class="panel" style="padding:18px;text-align:center"><div style="font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Total Out</div><div style="font-size:22px;font-weight:700;font-family:'IBM Plex Mono',monospace;color:var(--rose)">${fmt(totOut)}</div></div>
+    <div class="panel" style="padding:18px;text-align:center"><div style="font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Net</div><div style="font-size:22px;font-weight:700;font-family:'IBM Plex Mono',monospace;color:${net>=0?'var(--teal)':'var(--rose)'}">${fmtS(net)}</div></div>`;
+
+  $('tx-list').innerHTML=list.length===0?'<div class="empty">No transactions found</div>'
+    :list.map(t=>`
+      <div class="tx-item">
+        <div class="tx-ico" style="background:var(--acc-light);color:var(--acc);font-size:11px;font-weight:700;letter-spacing:0">${t.cat.slice(0,2).toUpperCase()}</div>
+        <div class="tx-info"><div class="tx-name">${t.name}</div><div class="tx-cat">${t.cat} · ${t.date}</div></div>
+        <div class="tx-amt ${t.amt>0?'pos':'neg'}">${fmtS(t.amt)}</div>
+        <button class="del-btn" onclick="delTx(${t.id})">×</button>
+      </div>`).join('');
+}
+
+function toggleSort(){
+  sortDir=sortDir==='desc'?'asc':'desc';
+  $('sort-btn').textContent='Date '+(sortDir==='desc'?'↓':'↑');
+  renderTx();
+}
+
+function setTxType(t){
+  txType=t;
+  const isExp = t==='expense';
+
+  // Toggle active button styles
+  $('tb-exp').classList.toggle('on', isExp);
+  $('tb-inc').classList.toggle('on', !isExp);
+  $('tb-exp').style.cssText = isExp ? 'border-color:var(--acc);background:var(--acc-light);color:var(--acc)' : '';
+  $('tb-inc').style.cssText = !isExp ? 'border-color:var(--teal);background:var(--teal-light);color:var(--teal)' : '';
+
+  // Update placeholder and label text
+  $('f-name').placeholder = isExp ? 'e.g. Coffee' : 'e.g. Monthly Salary';
+  $('f-amt-lbl').textContent = isExp ? 'Amount ($)' : 'Amount Received ($)';
+  $('f-save-btn').textContent = isExp ? 'Save Expense' : 'Save Income';
+  $('f-save-btn').style.background = isExp ? 'var(--acc)' : 'var(--teal)';
+
+  // Swap category options
+  const expCats = ['Groceries','Entertainment','Food & Drink','Utilities','Health','Transport','Shopping','Travel'];
+  const incCats = ['Salary','Freelance','Investment','Bonus','Gift','Other Income'];
+  const sel = $('f-cat');
+  sel.innerHTML = (isExp ? expCats : incCats).map(c=>`<option>${c}</option>`).join('');
+}
+
+function addTx(){
+  const name=$('f-name').value.trim(), amt=parseFloat($('f-amt').value);
+  if(!name||isNaN(amt)||amt<=0)return;
+  const finalAmt=txType==='expense'?-Math.abs(amt):Math.abs(amt);
+  const bg=txType==='income'?'rgba(26,102,68,.1)':'rgba(153,28,46,.08)';
+  TX.unshift({id:Date.now(),icon:'',bg,name,cat:$('f-cat').value,amt:finalAmt,date:$('f-date').value||new Date().toISOString().slice(0,10)});
+  closeM('m-addtx');
+  ['f-name','f-amt'].forEach(id=>$(id).value='');
+  renderTx();
+  if(curPage==='overview')renderOV();
+  if(curPage==='analytics')renderAN();
+}
+
+function delTx(id){
+  TX=TX.filter(t=>t.id!==id);
+  renderTx();
+  if(curPage==='overview')renderOV();
+  if(curPage==='analytics')renderAN();
+}
+
+//  ANALYTICS 
+function renderAN(){
+  const d=CD[curPer];
+  // Use period data for totals
+  const periodInc = d.inc.reduce((a,v)=>a+v,0);
+  const periodExp = d.exp.reduce((a,v)=>a+v,0);
+  const sr=Math.max(0,Math.round((periodInc-periodExp)/periodInc*100));
+  const avgExp = periodExp / d.exp.length;
+  const catMap = d.cats;
+  const top=Object.entries(catMap).sort((a,b)=>b[1]-a[1])[0];
+  const perLbl={  '1M':'this month','3M':'last 3M','6M':'last 6M','1Y':'this year'}[curPer];
+
+  $('an-stats').innerHTML=`
+    <div class="sc"><div class="sc-top"><div class="sc-label">Savings Rate</div></div><div class="sc-val" style="color:var(--teal)">${sr}%</div><div class="sc-chg up">↑ of income saved ${perLbl}</div></div>
+    <div class="sc"><div class="sc-top"><div class="sc-label">Avg ${curPer==='1M'?'Weekly':'Monthly'} Spend</div></div><div class="sc-val" style="color:var(--amb)">${fmt(avgExp)}</div><div class="sc-chg dn">↓ per ${curPer==='1M'?'week':'month'}</div></div>
+    <div class="sc"><div class="sc-top"><div class="sc-label">Total Income</div></div><div class="sc-val" style="color:var(--teal)">${fmt(periodInc)}</div><div class="sc-chg up">↑ ${perLbl}</div></div>
+    <div class="sc"><div class="sc-top"><div class="sc-label">Total Expenses</div></div><div class="sc-val" style="color:var(--rose)">${fmt(periodExp)}</div><div class="sc-chg dn">↓ ${perLbl}</div></div>`;
+
+  killChart('an-bar');
+  const r=getCurrencyRate();
+  CH['an-bar']=new Chart($('an-bar').getContext('2d'),{
+    type:'bar',
+    data:{labels:d.lb,datasets:[
+      {label:'Income', data:d.inc.map(v=>+(v*r).toFixed(2)),backgroundColor:'#1a6644',borderRadius:4},
+      {label:'Expenses',data:d.exp.map(v=>+(v*r).toFixed(2)),backgroundColor:'#1a1a1a',borderRadius:4},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{...tipCfg,mode:'index',intersect:false,callbacks:{label:c=>c.dataset.label+': '+fmt(c.raw/r)}}},scales:{x:scaleX,y:getScaleY()}}
+  });
+
+  killChart('an-hbar');
+  const hb=Object.entries(catMap).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  CH['an-hbar']=new Chart($('an-hbar').getContext('2d'),{
+    type:'bar',
+    data:{labels:hb.map(c=>c[0]),datasets:[{data:hb.map(c=>+(c[1]*r).toFixed(2)),backgroundColor:hb.map(c=>CC[c[0]]||'#5a5a78'),borderRadius:4}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{...tipCfg,callbacks:{label:c=>fmt(c.raw/r)}}},scales:{x:{...scaleX,ticks:{...scaleX.ticks,callback:v=>fmt(v/r)}},y:{grid:{display:false},ticks:{color:'#7a9480',font:{size:11,family:"'IBM Plex Sans',sans-serif"}}}}}
+  });
+
+  killChart('an-line');
+  CH['an-line']=new Chart($('an-line').getContext('2d'),{
+    type:'line',
+    data:{labels:d.lb,datasets:[{label:'Net Savings',data:d.inc.map((v,i)=>+((v-d.exp[i])*r).toFixed(2)),borderColor:'#1a6644',backgroundColor:'rgba(26,102,68,.08)',fill:true,tension:.4,borderWidth:2.5,pointBackgroundColor:'#1a6644',pointRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{...tipCfg,callbacks:{label:c=>fmt(c.raw/r)}}},scales:{x:scaleX,y:getScaleY()}}
+  });
+}
+
+//  BUDGETS 
+function renderBUD(){
+  const totB=BUDS.reduce((a,b)=>a+b.total,0);
+  const totS=BUDS.reduce((a,b)=>a+b.spent,0);
+  $('bud-stats').innerHTML=`
+    <div class="sc"><div class="sc-top"><div class="sc-label">Total Budgeted</div></div><div class="sc-val" style="color:var(--acc)">${fmt(totB)}</div><div class="sc-chg up">↑ across all categories</div></div>
+    <div class="sc"><div class="sc-top"><div class="sc-label">Total Spent</div></div><div class="sc-val" style="color:var(--rose)">${fmt(totS)}</div><div class="sc-chg dn">↓ this month</div></div>
+    <div class="sc"><div class="sc-top"><div class="sc-label">Remaining</div></div><div class="sc-val" style="color:var(--teal)">${fmt(Math.max(0,totB-totS))}</div><div class="sc-chg up">↑ left to spend</div></div>`;
+
+  $('bud-list').innerHTML=BUDS.map(b=>{
+    const p=pct(b.spent,b.total);
+    const over=b.spent>b.total;
+    const overage=b.spent-b.total;
+    const barWidth=Math.min(p,100);
+    const subtext=over
+      ? `<span style="color:#991c2e;font-weight:600">${fmt(overage)} over limit</span>`
+      : `${fmt(b.spent)} of ${fmt(b.total)} used`;
+    return`
+    <div class="bi">
+      <div class="bi-head">
+        <div class="bi-left">
+          <div>
+            <div style="font-weight:600;font-size:14px">${b.label}</div>
+            <div style="font-size:11px;color:var(--mut);margin-top:2px">${subtext}</div>
+          </div>
+        </div>
+        <div class="bi-right">
+          <span class="badge ${badgeCls(p)}">${badgeTxt(p)}</span>
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:700;color:${pColor(p)}">${p}%</span>
+          <button onclick="openBudEditModal(${b.id})" style="background:none;border:none;cursor:pointer;font-size:13px;line-height:1;color:var(--sub);padding:2px 6px;border-radius:4px;font-family:'IBM Plex Sans',sans-serif">Edit</button>
+          <button onclick="delBud(${b.id})" class="del-btn">×</button>
+        </div>
+      </div>
+      <div class="pbar" style="height:8px;position:relative;">
+        <div class="pfill" style="width:${barWidth}%;background:${over?'#991c2e':b.color};transition:width .6s ease"></div>
+        ${over?`<div style="position:absolute;right:0;top:0;height:100%;width:6px;background:#991c2e;border-radius:0 4px 4px 0;box-shadow:0 0 0 2px #fceaec"></div>`:''}
+      </div>
+      ${over?`<div style="font-size:10px;color:#991c2e;margin-top:4px;font-weight:600;letter-spacing:.3px">⚠ Exceeded by ${fmt(overage)} — limit was ${fmt(b.total)}</div>`:''}
+    </div>`;}).join('');
+}
+
+function openBudModal(){
+  editBudId=null;
+  $('bm-title').textContent='New Budget';
+  $('bm-label').value=''; $('bm-limit').value='';
+  selColor='#1a1a1a';
+  document.querySelectorAll('.sw').forEach(s=>s.classList.toggle('sel',s.dataset.c===selColor));
+  openM('m-budget');
+}
+
+function openBudEditModal(id){
+  editBudId=id;
+  const b=BUDS.find(b=>b.id===id);
+  $('bm-title').textContent='Edit Budget';
+  $('bm-label').value=b.label; $('bm-limit').value=b.total;
+  selColor=b.color;
+  document.querySelectorAll('.sw').forEach(s=>s.classList.toggle('sel',s.dataset.c===selColor));
+  openM('m-budget');
+}
+
+function saveBud(){
+  const label=$('bm-label').value.trim(), total=parseFloat($('bm-limit').value);
+  if(!label||isNaN(total))return;
+  if(editBudId) BUDS=BUDS.map(b=>b.id===editBudId?{...b,label,total,color:selColor}:b);
+  else          BUDS.push({id:Date.now(),label,total,spent:0,icon:'',color:selColor});
+  closeM('m-budget'); renderBUD();
+}
+
+function delBud(id){BUDS=BUDS.filter(b=>b.id!==id);renderBUD();}
+
+function pickCol(el){
+  selColor=el.dataset.c;
+  document.querySelectorAll('.sw').forEach(s=>s.classList.remove('sel'));
+  el.classList.add('sel');
+}
+
+//  CARDS 
+function renderCards(){
+  $('cards-row').innerHTML=CARDS.map((c,i)=>`
+    <div class="cc ${i===activeCard?'sel':''} ${frozenCards[c.id]?'frz':''}"
+      onclick="selCard(${i})" style="background:linear-gradient(135deg,${c.cols[0]},${c.cols[1]})">
+      ${frozenCards[c.id]?'<div class="cc-freeze"></div>':''}
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div style="font-size:13px;font-weight:600;opacity:.9">${c.name}</div>
+        <div style="font-size:14px;font-weight:800;letter-spacing:1px;opacity:.85">${c.net}</div>
+      </div>
+      <div style="margin-top:30px;font-size:15px;letter-spacing:3px;font-family:'IBM Plex Mono',monospace;opacity:.8">•••• •••• •••• ${c.last4}</div>
+      <div style="display:flex;justify-content:space-between;margin-top:16px;font-size:12px;opacity:.8">
+        <div><div style="font-size:9px;margin-bottom:2px;opacity:.7">EXPIRES</div>${c.exp||'—'}</div>
+        <div style="text-align:right"><div style="font-size:9px;margin-bottom:2px;opacity:.7">BALANCE</div>${fmt(c.bal)}</div>
+      </div>
+    </div>`).join('')
+    +`<div class="add-cc" onclick="openM('m-addcard')"><span style="font-size:28px">+</span>Add Card</div>`;
+
+  const c=CARDS[activeCard];
+  if(!c){$('card-detail').innerHTML='';return;}
+  const u=pct(c.bal,c.lim), uc=u>80?"#991c2e":u>50?"#b45309":"#1a6644";
+  const circ=2*Math.PI*74;
+  $('card-detail').innerHTML=`
+    <div class="panel">
+      <div class="ph"><div class="pt">Card Details</div></div>
+      ${[['Card Name',c.name],['Network',c.net],['Last 4 Digits','•••• '+c.last4],['Expires',c.exp||'—'],['Credit Limit',fmt(c.lim)],['Current Balance',fmt(c.bal)],['Available Credit',fmt(c.lim-c.bal)]].map(([k,v])=>`<div class="drow"><span class="dk">${k}</span><span class="dv">${v}</span></div>`).join('')}
+      <div style="display:flex;gap:10px;margin-top:12px">
+        <button class="btn ${frozenCards[c.id]?'bprim':'bghost'}" style="flex:1" onclick="togFreeze(${c.id})">${frozenCards[c.id]?'Unfreeze':'Freeze'}</button>
+        <button class="btn bdanger" style="flex:1" onclick="delCard(${c.id})">Delete Card</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ph"><div class="pt">Utilization</div></div>
+      <div style="display:flex;align-items:center;justify-content:center;padding:20px 0;position:relative">
+        <svg width="180" height="180" viewBox="0 0 180 180">
+          <circle cx="90" cy="90" r="74" fill="none" stroke="#eef0f4" stroke-width="14"/>
+          <circle cx="90" cy="90" r="74" fill="none" stroke="${uc}" stroke-width="14"
+            stroke-dasharray="${circ*u/100} ${circ*(1-u/100)}"
+            stroke-linecap="round" stroke-dashoffset="${circ*.25}"
+            style="transition:stroke-dasharray .6s ease"/>
+        </svg>
+        <div style="position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center">
+          <div style="font-size:32px;font-weight:800;font-family:'IBM Plex Mono',monospace;color:${uc}">${u}%</div>
+          <div style="font-size:11px;color:var(--mut)">utilized</div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:0 8px;margin-top:8px">
+        <div style="text-align:center"><div style="font-size:11px;color:var(--mut);margin-bottom:4px">Used</div><div style="font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:700;color:#991c2e">${fmt(c.bal)}</div></div>
+        <div style="text-align:center"><div style="font-size:11px;color:var(--mut);margin-bottom:4px">Available</div><div style="font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:700;color:#1a6644">${fmt(c.lim-c.bal)}</div></div>
+      </div>
+    </div>`;
+}
+
+function selCard(i){activeCard=i;renderCards();}
+function togFreeze(id){frozenCards[id]=!frozenCards[id];renderCards();}
+function delCard(id){CARDS=CARDS.filter(c=>c.id!==id);if(activeCard>=CARDS.length)activeCard=Math.max(0,CARDS.length-1);renderCards();}
+
+function addCard(){
+  const name=$('cn-name').value.trim(), last4=$('cn-last4').value.trim();
+  if(!name||!last4)return;
+  const pals=[["#1a1a1a","#333333"],["#1a6644","#0f3d28"],["#444444","#222222"],["#991c2e","#6b1020"]];
+  CARDS.push({id:Date.now(),name,last4,net:$('cn-net').value,bal:0,lim:parseFloat($('cn-limit').value)||5000,cols:pals[Math.floor(Math.random()*pals.length)],exp:$('cn-exp').value});
+  activeCard=CARDS.length-1;
+  closeM('m-addcard');
+  ['cn-name','cn-last4','cn-exp','cn-limit'].forEach(id=>$(id).value='');
+  renderCards();
+}
+
+//  SETTINGS 
+function togSet(el){el.classList.toggle('on');el.classList.toggle('off');}
+function syncProfile(){
+  const n=$('s-name').value, e=$('s-email').value;
+  $('s-name-d').textContent=n; $('s-email-d').textContent=e;
+  $('s-av').textContent=n.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  $('u-av').textContent=$('s-av').textContent;
+  $('u-name').textContent=n;
+}
+function setCurrency(cur){
+  activeCurrency=cur;
+  // Re-render whichever pages update with currency
+  renderOV();
+  renderTx();
+  renderAN();
+  renderBUD();
+}
+function saveSet(){
+  const cur=$('s-cur').value;
+  setCurrency(cur);
+  const b=$('save-btn');
+  b.textContent='Saved';
+  setTimeout(()=>b.textContent='Save Changes',2000);
+}
+// Live currency preview on dropdown change (before save)
+document.addEventListener('DOMContentLoaded',()=>{
+  $('s-cur').addEventListener('change',()=>setCurrency($('s-cur').value));
+});
+
+//  MODAL HELPERS 
+function openM(id){$(id).classList.add('open');}
+function closeM(id){$(id).classList.remove('open');}
+
+//  INIT 
+$('f-date').value=new Date().toISOString().slice(0,10);
+$('ptabs').style.display='flex';
+renderOV();
+</script>
+</body>
+</html>
